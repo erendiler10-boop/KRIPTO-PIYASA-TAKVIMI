@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kripto Sesyon Haritası</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+
+  :root {
+    --bg: #080c10;
+    --panel: #0d1318;
+    --border: #1a2a35;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --green: #39ff14;
+    --yellow: #ffd600;
+    --red: #ff3d3d;
+    --dim: #4a6070;
+    --text: #c8dde8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    padding: 20px 16px 40px;
+  }
+
+  /* scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.07) 2px,
+      rgba(0,0,0,0.07) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  .title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    opacity: 0.7;
+    margin-bottom: 4px;
+  }
+
+  h1 {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(0,229,255,0.3);
+  }
+
+  .clock {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 28px;
+    color: var(--accent);
+    text-align: center;
+    margin-bottom: 20px;
+    text-shadow: 0 0 15px rgba(0,229,255,0.5);
+    letter-spacing: 3px;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 20px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 10px;
+    text-align: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    color: var(--dim);
+    transition: all 0.2s;
+    border: none;
+    background: transparent;
+  }
+
+  .tab.active {
+    background: rgba(0,229,255,0.08);
+    color: var(--accent);
+    border-bottom: 2px solid var(--accent);
+  }
+
+  /* TIMELINE BAR */
+  .timeline-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 14px;
+    margin-bottom: 20px;
+  }
+
+  .timeline-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+    text-align: center;
+  }
+
+  .timeline {
+    position: relative;
+    height: 44px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #0a1018;
+    border: 1px solid var(--border);
+  }
+
+  .segment {
+    position: absolute;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.85);
+    overflow: hidden;
+    transition: filter 0.3s;
+  }
+
+  .segment span { pointer-events: none; white-space: nowrap; }
+
+  /* hour ticks */
+  .ticks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 5px;
+    padding: 0 2px;
+  }
+
+  .tick {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--dim);
+    width: 24px;
+    text-align: center;
+  }
+
+  /* NOW indicator */
+  .now-line {
+    position: absolute;
+    top: 0;
+    width: 2px;
+    height: 100%;
+    background: #fff;
+    box-shadow: 0 0 6px #fff;
+    z-index: 10;
+    transition: left 1s linear;
+  }
+
+  /* SESSION CARDS */
+  .sessions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card.active-now {
+    border-color: var(--accent);
+    box-shadow: 0 0 16px rgba(0,229,255,0.15);
+  }
+
+  .card.active-now::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .card-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .card-dot.pulse {
+    animation: pulseAnim 1.5s infinite;
+  }
+
+  @keyframes pulseAnim {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(1.4); }
+  }
+
+  .card-info { flex: 1; min-width: 0; }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #fff;
+    margin-bottom: 2px;
+  }
+
+  .card-time {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    margin-bottom: 3px;
+  }
+
+  .card-desc {
+    font-size: 12px;
+    color: var(--dim);
+    line-height: 1.4;
+  }
+
+  .card-badge {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+    flex-shrink: 0;
+    text-align: center;
+  }
+
+  /* DAYS SECTION */
+  .days-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    margin-bottom: 20px;
+  }
+
+  .day-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 4px;
+    text-align: center;
+  }
+
+  .day-card.today {
+    border-color: var(--accent);
+    box-shadow: 0 0 10px rgba(0,229,255,0.15);
+  }
+
+  .day-name {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--dim);
+    margin-bottom: 8px;
+  }
+
+  .day-card.today .day-name { color: var(--accent); }
+
+  .day-bar {
+    height: 48px;
+    border-radius: 3px;
+    width: 10px;
+    margin: 0 auto 6px;
+    position: relative;
+  }
+
+  .day-level {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+
+  /* TIPS */
+  .tips {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+
+  .tips-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+
+  .tip {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    align-items: flex-start;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text);
+  }
+
+  .tip-icon { flex-shrink: 0; font-size: 14px; }
+
+  .content { display: none; }
+  .content.visible { display: block; }
+
+  .section-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+
+  .weekend-note {
+    background: rgba(255,107,53,0.07);
+    border: 1px solid rgba(255,107,53,0.25);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text);
+  }
+
+  .weekend-note strong { color: var(--accent2); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title">⟡ KRİPTO PİYASA TAKVİMİ ⟡</div>
+  <h1>SESYON HARİTASI</h1>
+</header>
+
+<div class="clock" id="clock">--:--:--</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab" id="tab-hafta" onclick="switchTab('hafta')">İÇ HAFTA</button>
+  <button class="tab" id="tab-haftasonu" onclick="switchTab('haftasonu')">HAFTA SONU</button>
+</div>
+
+<!-- İÇ HAFTA -->
+<div class="content" id="content-hafta">
+
+  <!-- TIMELINE -->
+  <div class="timeline-wrap">
+    <div class="timeline-label">24 SAATLIK SESYON ŞERIDI — TÜRKİYE SAATİ</div>
+    <div class="timeline" id="timeline-hafta">
+      <div class="now-line" id="now-hafta"></div>
+    </div>
+    <div class="ticks" id="ticks-hafta"></div>
+  </div>
+
+  <!-- SESSION CARDS -->
+  <div class="section-title">AKTİF SESONLAR</div>
+  <div class="sessions" id="sessions-hafta"></div>
+
+  <!-- TIPS -->
+  <div class="tips">
+    <div class="tips-title">⌖ TAKTİK NOTLAR</div>
+    <div class="tip"><span class="tip-icon">🎯</span><span><strong style="color:#fff">En iyi giriş:</strong> Sabah 10:00–12:00 — Avrupa açılışı, fiyat keşfi başlar, spreadler daralır.</span></div>
+    <div class="tip"><span class="tip-icon">🔥</span><span><strong style="color:#fff">En volatil:</strong> 15:00–19:00 — London + NY overlap. AR ve LIGHT hareketlerinin büyük çoğunluğu burada oluşur.</span></div>
+    <div class="tip"><span class="tip-icon">⚡</span><span><strong style="color:#fff">Altcoin saati:</strong> 19:00–01:00 — ABD seansı açık, pump/dump döngüleri burada tetiklenir.</span></div>
+    <div class="tip"><span class="tip-icon">💀</span><span><strong style="color:#fff">Ölü saat:</strong> 01:00–07:00 — İnce piyasa, geniş spread, whale manipülasyonu riski yüksek. Pozisyon açma.</span></div>
+    <div class="tip"><span class="tip-icon">📅</span><span><strong style="color:#fff">En güçlü günler:</strong> Salı → Perşembe. Kurumsal hareket bu günlerde doruk yapar.</span></div>
+  </div>
+</div>
+
+<!-- HAFTA SONU -->
+<div class="content" id="content-haftasonu">
+
+  <div class="weekend-note">
+    <strong>⚠ Hafta Sonu Dinamiği Farklıdır:</strong> Kurumsal trader'ların büyük bölümü pasif. Piyasa daha ince, bot ve perakende yatırımcı odaklı. Ani ve açıklanamayan hareketler normal.
+  </div>
+
+  <!-- TIMELINE -->
+  <div class="timeline-wrap">
+    <div class="timeline-label">24 SAATLIK SESYON ŞERIDI — TÜRKİYE SAATİ</div>
+    <div class="timeline" id="timeline-haftasonu">
+      <div class="now-line" id="now-haftasonu"></div>
+    </div>
+    <div class="ticks" id="ticks-haftasonu"></div>
+  </div>
+
+  <div class="section-title">CUMARTESİ — PAZAR DURUM</div>
+  <div class="sessions" id="sessions-haftasonu"></div>
+
+  <div class="tips">
+    <div class="tips-title">⌖ HAFTA SONU TAKTİKLERİ</div>
+    <div class="tip"><span class="tip-icon">📉</span><span><strong style="color:#fff">Hacim düşük:</strong> Küçük emirlerle bile fiyat oynanabilir, stop'larına dikkat et.</span></div>
+    <div class="tip"><span class="tip-icon">🤖</span><span><strong style="color:#fff">Bot hakimiyeti:</strong> Piyasa daha mekanik hareket eder, destek/direnç seviyeleri daha temiz çalışır.</span></div>
+    <div class="tip"><span class="tip-icon">🌏</span><span><strong style="color:#fff">Asya fırsatı:</strong> Sabah 04:00–12:00 arası Asya seansı, hafta sonu için en likit pencere.</span></div>
+    <div class="tip"><span class="tip-icon">🔮</span><span><strong style="color:#fff">Pazar akşamı:</strong> 22:00–24:00 — Pazartesi açılışı öncesi kurumsal hazırlık, hafif hareketlilik artışı beklenir.</span></div>
+    <div class="tip"><span class="tip-icon">😴</span><span><strong style="color:#fff">En sönük:</strong> C.tesi 14:00 – Pazar 04:00 — Dünya uyuyor, piyasa donmuş gibi.</span></div>
+  </div>
+
+</div>
+
+<!-- DAY GRID (always shown) -->
+<br>
+<div class="section-title">GÜNLÜK AKTİVİTE HARİTASI</div>
+<div class="days-grid" id="days-grid"></div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+
+// times in Turkey (UTC+3), start/end in hours (can wrap over midnight)
+const sessionsWeekday = [
+  {
+    name: "ÖLÇÜ SAATİ",
+    start: 1, end: 7,
+    color: "#1a2535",
+    borderColor: "#263545",
+    dotColor: "#4a6070",
+    badge: "😴 SÖNÜK",
+    badgeBg: "rgba(74,96,112,0.2)",
+    badgeColor: "#4a6070",
+    desc: "En ince piyasa. Geniş spread, düşük likidite. Pozisyon açmaktan kaçın."
+  },
+  {
+    name: "ASYA SEANSÜ",
+    start: 3, end: 12,
+    color: "#0d2535",
+    borderColor: "#1a4060",
+    dotColor: "#4a8fa0",
+    badge: "〜 ORTA",
+    badgeBg: "rgba(74,143,160,0.15)",
+    badgeColor: "#4a8fa0",
+    desc: "Tokyo, Seul, Singapur aktif. BTC ve majör coinlerde belirli hareketler."
+  },
+  {
+    name: "AVRUPA SEANSÜ",
+    start: 10, end: 19,
+    color: "#0a2015",
+    borderColor: "#1a5530",
+    dotColor: "#39ff14",
+    badge: "▲ HAREKETLİ",
+    badgeBg: "rgba(57,255,20,0.1)",
+    badgeColor: "#39ff14",
+    desc: "London açılışı ile hacim ve volatilite hızla yükselir. İyi giriş fırsatları."
+  },
+  {
+    name: "AB + ABD OVERLAP",
+    start: 15, end: 19,
+    color: "#1a1200",
+    borderColor: "#5c3d00",
+    dotColor: "#ffd600",
+    badge: "🔥 EN YÜKSEK",
+    badgeBg: "rgba(255,214,0,0.12)",
+    badgeColor: "#ffd600",
+    desc: "Günün en volatil penceresi. London + NY çakışması. Büyük hareketler burada."
+  },
+  {
+    name: "ABD SEANSÜ",
+    start: 16.5, end: 25,
+    color: "#1a0a00",
+    borderColor: "#6b2a00",
+    dotColor: "#ff6b35",
+    badge: "⚡ GÜÇLÜ",
+    badgeBg: "rgba(255,107,53,0.12)",
+    badgeColor: "#ff6b35",
+    desc: "New York aktif. Altcoin pompa/dump döngüleri en çok bu saatlerde tetiklenir."
+  }
+];
+
+const sessionsWeekend = [
+  {
+    name: "GECE DOLUNAYI",
+    start: 1, end: 7,
+    color: "#0d0d18",
+    borderColor: "#1a1a30",
+    dotColor: "#4a4a70",
+    badge: "💀 KRİTİK SÖNÜK",
+    badgeBg: "rgba(74,74,112,0.15)",
+    badgeColor: "#4a4a70",
+    desc: "Hafta sonu gece en tehlikeli pencere. Hacim dip, spread geniş, manipülasyon riski yüksek."
+  },
+  {
+    name: "ASYA (HAFTA SONU)",
+    start: 3, end: 12,
+    color: "#0d1a2a",
+    borderColor: "#1a3550",
+    dotColor: "#4a8fa0",
+    badge: "~ EN İYİ PENCERE",
+    badgeBg: "rgba(74,143,160,0.15)",
+    badgeColor: "#4a8fa0",
+    desc: "Hafta sonu için en likit zaman. Asya spot piyasası aktif, görece sağlıklı fiyatlama."
+  },
+  {
+    name: "AVRUPA (DÜŞÜK HAC.)",
+    start: 10, end: 19,
+    color: "#101a12",
+    borderColor: "#1a3020",
+    dotColor: "#2a7a40",
+    badge: "↓ NORMAL ALTI",
+    badgeBg: "rgba(42,122,64,0.1)",
+    badgeColor: "#2a7a40",
+    desc: "Avrupa masaları yarı kapasitede. Hafif hareketlilik, kurumsal ilgi minimum."
+  },
+  {
+    name: "ABD (HAFTA SONU)",
+    start: 16.5, end: 25,
+    color: "#150f00",
+    borderColor: "#3a2500",
+    dotColor: "#8a5a20",
+    badge: "↓ ZAYIF",
+    badgeBg: "rgba(138,90,32,0.1)",
+    badgeColor: "#8a5a20",
+    desc: "ABD kurumsal trader'lar pasif. Sadece perakende ve botlar aktif. Ani spikler olabilir."
+  },
+  {
+    name: "PAZARTESİ HAZIRLIĞI",
+    start: 22, end: 27,
+    color: "#0d1520",
+    borderColor: "#1a3545",
+    dotColor: "#00aacc",
+    badge: "↑ CANLANMA",
+    badgeBg: "rgba(0,170,204,0.1)",
+    badgeColor: "#00aacc",
+    desc: "Pazar gece yarısından itibaren kurumsal hazırlık başlar. Pazartesi açılışına pozisyon alınır."
+  }
+];
+
+const days = [
+  { name: "PZT", label: "Pazartesi", level: 40, color: "#2a5080", note: "Yavaş açılış" },
+  { name: "SAL", label: "Salı", level: 85, color: "#39ff14", note: "Güçlü" },
+  { name: "ÇAR", label: "Çarşamba", level: 95, color: "#ffd600", note: "En güçlü" },
+  { name: "PER", label: "Perşembe", level: 80, color: "#39ff14", note: "Güçlü" },
+  { name: "CUM", label: "Cuma", level: 60, color: "#4a8fa0", note: "Yavaşlar" },
+  { name: "CTSİ", label: "Cumartesi", level: 30, color: "#8a5a20", note: "Düşük" },
+  { name: "PAZ", label: "Pazar", level: 25, color: "#6a3a20", note: "En düşük" }
+];
+
+// ── CLOCK ─────────────────────────────────────────────────────────────────────
+
+function updateClock() {
+  const now = new Date();
+  const tr = new Date(now.toLocaleString('en-US', { timeZone: 'Europe/Istanbul' }));
+  const h = String(tr.getHours()).padStart(2, '0');
+  const m = String(tr.getMinutes()).padStart(2, '0');
+  const s = String(tr.getSeconds()).padStart(2, '0');
+  document.getElementById('clock').textContent = `🕐 ${h}:${m}:${s} TR`;
+  return tr;
+}
+
+// ── CURRENT SESSION CHECK ──────────────────────────────────────────────────────
+
+function getTRHour() {
+  const now = new Date();
+  const tr = new Date(now.toLocaleString('en-US', { timeZone: 'Europe/Istanbul' }));
+  return tr.getHours() + tr.getMinutes() / 60;
+}
+
+function isActiveNow(sess) {
+  const h = getTRHour();
+  const s = sess.start % 24;
+  const e = sess.end % 24;
+  if (sess.end > 24) {
+    // crosses midnight
+    return h >= s || h < (sess.end - 24);
+  }
+  return h >= s && h < e;
+}
+
+// ── TIMELINE BUILDER ──────────────────────────────────────────────────────────
+
+const sessionColors = {
+  "ÖLÇÜ SAATİ": { bg: "rgba(26,37,53,0.8)", label: "ÖLÇÜ" },
+  "ASYA SEANSÜ": { bg: "rgba(13,37,53,0.85)", label: "ASYA" },
+  "AVRUPA SEANSÜ": { bg: "rgba(10,32,21,0.85)", label: "AVRUPA" },
+  "AB + ABD OVERLAP": { bg: "rgba(80,55,0,0.9)", label: "OVERLAP 🔥" },
+  "ABD SEANSÜ": { bg: "rgba(80,35,0,0.85)", label: "ABD" },
+  "GECE DOLUNAYI": { bg: "rgba(13,13,24,0.85)", label: "GECE" },
+  "ASYA (HAFTA SONU)": { bg: "rgba(13,26,42,0.85)", label: "ASYA" },
+  "AVRUPA (DÜŞÜK HAC.)": { bg: "rgba(16,26,18,0.85)", label: "AVRUPA" },
+  "ABD (HAFTA SONU)": { bg: "rgba(21,15,0,0.85)", label: "ABD" },
+  "PAZARTESİ HAZIRLIĞI": { bg: "rgba(13,21,32,0.85)", label: "PAZARTESİ" }
+};
+
+function buildTimeline(containerId, nowId, ticksId, sessions) {
+  const tl = document.getElementById(containerId);
+  // remove old segments (keep now-line)
+  Array.from(tl.children).forEach(c => {
+    if (!c.classList.contains('now-line')) tl.removeChild(c);
+  });
+
+  sessions.forEach(s => {
+    const start = s.start % 24;
+    const end = s.end > 24 ? s.end - 24 : s.end;
+    const endNorm = s.end > 24 ? s.end - 24 : s.end;
+    const startNorm = start;
+
+    const col = sessionColors[s.name] || { bg: s.color, label: s.name };
+
+    if (s.end <= 24) {
+      const el = document.createElement('div');
+      el.className = 'segment';
+      el.style.left = (startNorm / 24 * 100) + '%';
+      el.style.width = ((endNorm - startNorm) / 24 * 100) + '%';
+      el.style.background = col.bg;
+      el.style.borderRight = '1px solid rgba(255,255,255,0.05)';
+      el.innerHTML = `<span>${col.label}</span>`;
+      tl.appendChild(el);
+    } else {
+      // wraps midnight: split into two segments
+      const el1 = document.createElement('div');
+      el1.className = 'segment';
+      el1.style.left = (startNorm / 24 * 100) + '%';
+      el1.style.width = ((24 - startNorm) / 24 * 100) + '%';
+      el1.style.background = col.bg;
+      el1.style.borderRight = '1px solid rgba(255,255,255,0.05)';
+      el1.innerHTML = `<span>${col.label}</span>`;
+      tl.appendChild(el1);
+
+      const el2 = document.createElement('div');
+      el2.className = 'segment';
+      el2.style.left = '0%';
+      el2.style.width = ((s.end - 24) / 24 * 100) + '%';
+      el2.style.background = col.bg;
+      el2.style.borderRight = '1px solid rgba(255,255,255,0.05)';
+      el2.innerHTML = `<span>${col.label}</span>`;
+      tl.appendChild(el2);
+    }
+  });
+
+  // ticks
+  const ticksEl = document.getElementById(ticksId);
+  ticksEl.innerHTML = '';
+  [0,3,6,9,12,15,18,21,24].forEach(h => {
+    const t = document.createElement('div');
+    t.className = 'tick';
+    t.textContent = h === 24 ? '00' : String(h).padStart(2,'0');
+    ticksEl.appendChild(t);
+  });
+
+  // now line
+  updateNowLine(nowId);
+}
+
+function updateNowLine(id) {
+  const h = getTRHour();
+  const pct = (h / 24 * 100).toFixed(2);
+  const el = document.getElementById(id);
+  if (el) el.style.left = pct + '%';
+}
+
+// ── SESSION CARDS ─────────────────────────────────────────────────────────────
+
+function buildCards(containerId, sessions) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = '';
+  sessions.forEach(s => {
+    const active = isActiveNow(s);
+    const startH = s.start % 24;
+    const endH = s.end > 24 ? s.end - 24 : s.end;
+    const startStr = String(Math.floor(startH)).padStart(2,'0') + ':' + String(Math.round((startH%1)*60)).padStart(2,'0');
+    const endStr = String(Math.floor(endH)).padStart(2,'0') + ':' + String(Math.round((endH%1)*60)).padStart(2,'0');
+
+    const card = document.createElement('div');
+    card.className = 'card' + (active ? ' active-now' : '');
+    card.innerHTML = `
+      <div class="card-dot${active ? ' pulse' : ''}" style="background:${s.dotColor};box-shadow:${active ? `0 0 8px ${s.dotColor}` : 'none'}"></div>
+      <div class="card-info">
+        <div class="card-title">${s.name}${active ? ' <span style="font-size:10px;color:var(--accent);font-family:\'Share Tech Mono\',monospace">◉ AKTİF</span>' : ''}</div>
+        <div class="card-time">${startStr} – ${endStr}</div>
+        <div class="card-desc">${s.desc}</div>
+      </div>
+      <div class="card-badge" style="background:${s.badgeBg};color:${s.badgeColor};border:1px solid ${s.badgeColor}40">${s.badge}</div>
+    `;
+    c.appendChild(card);
+  });
+}
+
+// ── DAY GRID ──────────────────────────────────────────────────────────────────
+
+function buildDays() {
+  const grid = document.getElementById('days-grid');
+  grid.innerHTML = '';
+  const todayIdx = new Date().toLocaleString('en-US', { timeZone: 'Europe/Istanbul', weekday: 'short' });
+  const dayMap = { Mon:0, Tue:1, Wed:2, Thu:3, Fri:4, Sat:5, Sun:6 };
+  const todayNum = dayMap[todayIdx] ?? -1;
+
+  days.forEach((d, i) => {
+    const isToday = i === todayNum;
+    const card = document.createElement('div');
+    card.className = 'day-card' + (isToday ? ' today' : '');
+    card.innerHTML = `
+      <div class="day-name">${d.name}</div>
+      <div style="display:flex;justify-content:center;margin-bottom:5px">
+        <div class="day-bar" style="background:linear-gradient(to top, ${d.color}, ${d.color}40);height:${Math.max(d.level*0.48,10)}px"></div>
+      </div>
+      <div class="day-level" style="color:${d.color};font-size:9px">${d.level}%</div>
+      <div style="font-size:8px;color:var(--dim);margin-top:2px">${d.note}</div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+
+function switchTab(tab) {
+  document.getElementById('content-hafta').classList.remove('visible');
+  document.getElementById('content-haftasonu').classList.remove('visible');
+  document.getElementById('tab-hafta').classList.remove('active');
+  document.getElementById('tab-haftasonu').classList.remove('active');
+
+  document.getElementById(`content-${tab}`).classList.add('visible');
+  document.getElementById(`tab-${tab}`).classList.add('active');
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+
+function init() {
+  buildTimeline('timeline-hafta', 'now-hafta', 'ticks-hafta', sessionsWeekday);
+  buildTimeline('timeline-haftasonu', 'now-haftasonu', 'ticks-haftasonu', sessionsWeekend);
+  buildCards('sessions-hafta', sessionsWeekday);
+  buildCards('sessions-haftasonu', sessionsWeekend);
+  buildDays();
+
+  // auto-switch to weekend tab if Sat/Sun
+  const todayIdx = new Date().toLocaleString('en-US', { timeZone: 'Europe/Istanbul', weekday: 'short' });
+  if (todayIdx === 'Sat' || todayIdx === 'Sun') {
+    switchTab('haftasonu');
+  } else {
+    switchTab('hafta');
+  }
+}
+
+setInterval(() => {
+  updateClock();
+  updateNowLine('now-hafta');
+  updateNowLine('now-haftasonu');
+}, 1000);
+
+updateClock();
+init();
+</script>
+</body>
+</html>
